@@ -321,8 +321,8 @@ public class AccountsBackup {
             if (first != null) {
                 SessionQr.importSession(fragment.getParentActivity(), fragment.getCurrentAccount(), first, (auth, err) -> {
                     progress.dismiss();
-                    if (auth != null) {
-                        loginCallback.onLoginAuthorization(auth);
+                    if (auth instanceof TLRPC.TL_auth_authorization) {
+                        loginCallback.onLoginAuthorization((TLRPC.TL_auth_authorization) auth);
                     } else if (err != null && err.contains("SESSION_PASSWORD_NEEDED")) {
                         loginCallback.onLoginPasswordNeeded();
                     } else {
@@ -359,8 +359,8 @@ public class AccountsBackup {
             return;
         }
         SessionQr.importAuthKey(slot, data.testMode(), data.dcId(), data.authKey(), (auth, err) -> {
-            if (auth != null && auth.user != null) {
-                activateAccount(slot, auth.user);
+            if (auth instanceof TLRPC.TL_auth_authorization && ((TLRPC.TL_auth_authorization) auth).user != null) {
+                activateAccount(slot, ((TLRPC.TL_auth_authorization) auth).user);
                 imported[0]++;
                 importNext(fragment, sessions, index + 1, imported, failed, done);
             } else if ("SESSION_PASSWORD_NEEDED".equals(err)) {
