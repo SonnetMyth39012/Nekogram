@@ -33,3 +33,9 @@ New `tw.nekomimi.nekogram.session.AccountsBackup`:
 ## v1.1 修订（2026-11-28 晚）：导入支持两步验证
 - 原 v1 限制「非首个导入账号开了 Telegram 两步验证会算失败」已修：importNext 遇 SESSION_PASSWORD_NEEDED 时走 handleTwoStep 流程——对该槽位取 account.getPassword 参数（含密码提示 hint），逐个账号弹窗让用户输入该账号的云密码，用 SRPHelper.getX/startCheck 算 SRP 后调 auth.checkPassword，成功即激活该账号；输错可重输（PASSWORD_HASH_INVALID 回到弹窗），SRP_ID_INVALID 自动刷新参数重试一次，取消则该账号计失败、继续下一个。
 - 第一个账号（登录页导入）仍走 LoginActivity 原生的密码页流程，不变。
+
+## 共存版（2026-11-29）：改包名与官方版并存
+- 用户不想卸载官方 Nekogram，故改 applicationId：gradle.properties 的 APP_PACKAGE 改为 tw.nekomimi.nekogram.privacy；ContactsController 里 5 处硬编码的系统账号类型、res/xml/auth.xml 与 sync_contacts.xml 的 accountType、auth_menu.xml 的 targetPackage 同步改新包名；各 Provider 的 authorities 本来就是 ${applicationId} 占位符，自动跟随。
+- 应用显示名改为「Nekogram Privacy」（strings_neko.xml 的 Nekogram 字符串，仅用作桌面标签）方便区分两个图标。
+- 构建用的占位 google-services.json 已同步换成新包名（GOOGLE_SERVICES_JSON secret 已更新）；FCM 推送原本就可能不可用，不受影响。
+- 注意：包名不同 = 全新独立安装，数据与官方版互不相通；官方版导出的 .nkbak 备份文件可以在本版导入（格式与包名无关）。
