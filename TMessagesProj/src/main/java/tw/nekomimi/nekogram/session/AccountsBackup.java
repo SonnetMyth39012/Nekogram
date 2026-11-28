@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
@@ -14,12 +17,15 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.TwoStepVerificationActivity;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -356,12 +362,135 @@ public class AccountsBackup {
             if (auth != null && auth.user != null) {
                 activateAccount(slot, auth.user);
                 imported[0]++;
+                importNext(fragment, sessions, index + 1, imported, failed, done);
+            } else if ("SESSION_PASSWORD_NEEDED".equals(err)) {
+                handleTwoStep(fragment, slot, session, imported, failed,
+                        () -> importNext(fragment, sessions, index + 1, imported, failed, done));
             } else {
                 failed[0]++;
+                importNext(fragment, sessions, index + 1, imported, failed, done);
             }
-            importNext(fragment, sessions, index + 1, imported, failed, done);
         });
     }
+
+    // region Two-step verification (cloud password) for imported accounts
+
+    private interface PasswordParamsCallback {
+        void onResult(TL_account.Password password, String error);
+    }
+
+    private static void fetchPasswordParams(int slot, PasswordParamsCallback callback) {
+        var req = new TL_account.getPassword();
+        ConnectionsManager.getInstance(slot).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (error == null && response instanceof TL_account.Password) {
+                callback.onResult((TL_account.Password) response, null);
+            } else {
+                callback.onResult(null, error != null ? error.text : "unknown error");
+            }
+        }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+    }
+
+    private static void handleTwoStep(BaseFragment fragment, int slot, SessionQr.Session session, int[] imported, int[] failed, Runnable next) {
+        fetchPasswordParams(slot, (password, error) -> {
+            if (password == null || !TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
+                failed[0]++;
+                next.run();
+                return;
+            }
+            promptCloudPassword(fragment, slot, session, password, false, imported, failed, next);
+        });
+    }
+
+    private static void promptCloudPassword(BaseFragment fragment, int slot, SessionQr.Session session, TL_account.Password passwordInfo, boolean wrongPassword, int[] imported, int[] failed, Runnable next) {
+        var context = fragment.getParentActivity();
+        if (context == null) {
+            failed[0]++;
+            next.run();
+            return;
+        }
+        var message = LocaleController.formatString(R.string.AccountsBackupTwoStepMessage, String.valueOf(session.userId));
+        if (wrongPassword) {
+            message = LocaleController.getString(R.string.AccountsBackupWrongPassword) + "\n" + message;
+        }
+        if (!TextUtils.isEmpty(passwordInfo.hint)) {
+            message += "\n" + passwordInfo.hint;
+        }
+        var editText = passwordField(context, LocaleController.getString(R.string.EnterPassword));
+        var container = new LinearLayout(context);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), 0);
+        var messageView = new TextView(context);
+        messageView.setText(message);
+        messageView.setTextSize(14);
+        container.addView(messageView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        container.addView(editText, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        var builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(R.string.TwoStepVerification));
+        builder.setView(container);
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> {
+            failed[0]++;
+            next.run();
+        });
+        builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
+            var entered = editText.getText().toString();
+            if (entered.isEmpty()) {
+                promptCloudPassword(fragment, slot, session, passwordInfo, true, imported, failed, next);
+                return;
+            }
+            verifyCloudPassword(fragment, slot, session, passwordInfo, entered, false, imported, failed, next);
+        });
+        fragment.showDialog(builder.create());
+    }
+
+    private static void verifyCloudPassword(BaseFragment fragment, int slot, SessionQr.Session session, TL_account.Password passwordInfo, String entered, boolean retriedSrp, int[] imported, int[] failed, Runnable next) {
+        Utilities.globalQueue.postRunnable(() -> {
+            TLRPC.TL_inputCheckPasswordSRP srp = null;
+            if (passwordInfo.current_algo instanceof TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) {
+                var algo = (TLRPC.TL_passwordKdfAlgoSHA256SHA256PBKDF2HMACSHA512iter100000SHA256ModPow) passwordInfo.current_algo;
+                var xBytes = SRPHelper.getX(AndroidUtilities.getStringBytes(entered), algo);
+                if (xBytes != null) {
+                    srp = SRPHelper.startCheck(xBytes, passwordInfo.srp_id, passwordInfo.srp_B, algo);
+                }
+            }
+            if (srp == null) {
+                AndroidUtilities.runOnUIThread(() ->
+                        promptCloudPassword(fragment, slot, session, passwordInfo, true, imported, failed, next));
+                return;
+            }
+            var req = new TLRPC.TL_auth_checkPassword();
+            req.password = srp;
+            ConnectionsManager.getInstance(slot).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (error == null && response instanceof TLRPC.TL_auth_authorization) {
+                    var auth = (TLRPC.TL_auth_authorization) response;
+                    if (auth.user != null) {
+                        activateAccount(slot, auth.user);
+                        imported[0]++;
+                        next.run();
+                        return;
+                    }
+                }
+                if (error != null && "PASSWORD_HASH_INVALID".equals(error.text)) {
+                    promptCloudPassword(fragment, slot, session, passwordInfo, true, imported, failed, next);
+                } else if (error != null && "SRP_ID_INVALID".equals(error.text) && !retriedSrp) {
+                    fetchPasswordParams(slot, (fresh, fetchError) -> {
+                        if (fresh == null) {
+                            failed[0]++;
+                            next.run();
+                            return;
+                        }
+                        verifyCloudPassword(fragment, slot, session, fresh, entered, true, imported, failed, next);
+                    });
+                } else {
+                    failed[0]++;
+                    next.run();
+                }
+            }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+        });
+    }
+
+    // endregion
 
     private static void activateAccount(int account, TLRPC.User user) {
         ConnectionsManager.getInstance(account).setUserId(user.id);

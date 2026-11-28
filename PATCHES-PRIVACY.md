@@ -21,3 +21,15 @@ New `tw.nekomimi.nekogram.session.AccountsBackup`:
 - An imported account that has two-factor authentication, when it is not the first/login account, counts as failed (its getUsers call returns SESSION_PASSWORD_NEEDED); import it via the login screen or QR instead.
 - Strings are English only (strings_neko.xml), matching several existing Neko strings.
 - Not yet compiled: build runs on GitHub Actions (official CI uses a 32-core runner; this machine cannot build Telegram's native stack). Expect a possible fix-up round from the first Actions log.
+
+## 本地构建说明（源码包内）
+- 原生子模块（td、ffmpeg、tgcalls、boringssl 等 20 个）在源码包里是空目录，首次构建前先拉齐：
+  `git submodule update --init --recursive`（需要本目录是 git 仓库，本包已含 .git）
+  或直接用 GitHub Actions：仓库里的 .github/workflows/build.yml 已配好（普通 ubuntu runner，只编 assembleRelease）。
+- 构建需要：JDK 25、Android SDK（platform android-37.0、build-tools 37.0.0）、NDK 27.3.13750724、cmake 3.22.1。
+- 签名与 API 参数走环境变量/仓库 secrets：KEYSTORE_JKS、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD、API_ID、API_HASH、GOOGLE_SERVICES_JSON（见 workflow 文件）。本地构建把 keystore 放好后在 TMessagesProj_App 里按同样变量名提供即可。
+- 命令：`./gradlew assembleRelease`，产物在 TMessagesProj_App/build/outputs/apk/release/。
+
+## v1.1 修订（2026-11-28 晚）：导入支持两步验证
+- 原 v1 限制「非首个导入账号开了 Telegram 两步验证会算失败」已修：importNext 遇 SESSION_PASSWORD_NEEDED 时走 handleTwoStep 流程——对该槽位取 account.getPassword 参数（含密码提示 hint），逐个账号弹窗让用户输入该账号的云密码，用 SRPHelper.getX/startCheck 算 SRP 后调 auth.checkPassword，成功即激活该账号；输错可重输（PASSWORD_HASH_INVALID 回到弹窗），SRP_ID_INVALID 自动刷新参数重试一次，取消则该账号计失败、继续下一个。
+- 第一个账号（登录页导入）仍走 LoginActivity 原生的密码页流程，不变。
