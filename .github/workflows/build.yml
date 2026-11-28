@@ -62,6 +62,7 @@ jobs:
           echo "apiId=${{ secrets.API_ID }}" >> local.properties
           echo "apiHash=${{ secrets.API_HASH }}" >> local.properties
           echo "mapsApiKey=" >> local.properties
+          echo "sentryDsn=https://00000000000000000000000000000000@o0.ingest.sentry.io/0" >> local.properties
           echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 --decode > TMessagesProj_App/google-services.json
 
       - name: Build with Gradle
