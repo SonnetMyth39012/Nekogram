@@ -29,7 +29,7 @@ public class SessionQr {
     public static void exportSession(BaseFragment fragment) {
         var currentAccount = fragment.getCurrentAccount();
         try {
-            var sessionData = exportSession(currentAccount);
+            var sessionData = exportSessionData(currentAccount);
             var userConfig = UserConfig.getInstance(currentAccount);
             var userId = userConfig.clientUserId;
             var session = new Session(userId, sessionData, false);
@@ -42,7 +42,7 @@ public class SessionQr {
         }
     }
 
-    private static byte[] exportSession(int currentAccount) {
+    public static byte[] exportSessionData(int currentAccount) {
         var userConfig = UserConfig.getInstance(currentAccount);
         if (!userConfig.isClientActivated() || userConfig.getCurrentUser() == null) {
             throw new IllegalStateException("User is not logged in");
@@ -131,7 +131,7 @@ public class SessionQr {
         });
     }
 
-    private static void importAuthKey(int currentAccount, boolean testBackend, int dcId, byte[] authKey, BiConsumer<TLRPC.auth_Authorization, String> done) {
+    public static void importAuthKey(int currentAccount, boolean testBackend, int dcId, byte[] authKey, BiConsumer<TLRPC.auth_Authorization, String> done) {
         var currentTestBackend = ConnectionsManager.getInstance(currentAccount).isTestBackend();
         if (currentTestBackend != testBackend) {
             ConnectionsManager.getInstance(currentAccount).switchBackend(false);

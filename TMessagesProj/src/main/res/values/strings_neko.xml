@@ -341,6 +341,14 @@
     <string name="ExportSession">Export Session</string>
     <string name="SessionQR">Session QR</string>
     <string name="CreateSessionQR">Create Session QR</string>
+    <string name="ExportAccountsFile">Export all accounts to file</string>
+    <string name="ImportAccountsFile">Import accounts from file</string>
+    <string name="AccountsBackupPassword">Backup password (at least 8 characters)</string>
+    <string name="AccountsBackupEnterPassword">Enter backup password</string>
+    <string name="AccountsBackupSaved">Backup file saved</string>
+    <string name="AccountsImportedResult">Imported %1$d account(s), skipped %2$d, failed %3$d</string>
+    <string name="InvalidAccountsBackupFile">Invalid backup file or wrong password</string>
+    <string name="NoAccountsToExport">No logged-in accounts to export</string>
     <string name="PassQR">Passkey QR</string>
     <string name="CreatePassQR">Create Passkey QR</string>
     <string name="PassQRNewPassword">Protect this QR code with a password</string>

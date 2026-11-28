@@ -38,6 +38,7 @@ import java.util.Locale;
 
 import tw.nekomimi.nekogram.accessibility.AccessibilitySettingsActivity;
 import tw.nekomimi.nekogram.helpers.CloudSettingsHelper;
+import tw.nekomimi.nekogram.session.AccountsBackup;
 import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import tw.nekomimi.nekogram.helpers.remote.ConfigHelper;
 
@@ -57,6 +58,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private final int sourceCodeRow = rowId++;
     private final int translationRow = rowId++;
     private final int donateRow = rowId++;
+    private final int exportAccountsRow = rowId++;
+    private final int importAccountsRow = rowId++;
 
     private final int sponsorRow = 100;
 
@@ -165,6 +168,9 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asButtonSubtext(translationRow, R.drawable.msg_translate, LocaleController.getString(R.string.Translation), LocaleController.getString(R.string.TranslationAbout)).slug("translation"));
         items.add(UItem.asButtonSubtext(donateRow, R.drawable.msg_input_like, LocaleController.getString(R.string.Donate), LocaleController.getString(R.string.DonateAbout)).slug("donate"));
         items.add(UItem.asShadow(null));
+        items.add(UItem.asButton(exportAccountsRow, R.drawable.msg_download, LocaleController.getString(R.string.ExportAccountsFile)).slug("exportAccounts"));
+        items.add(UItem.asButton(importAccountsRow, R.drawable.msg_mini_upload, LocaleController.getString(R.string.ImportAccountsFile)).slug("importAccounts"));
+        items.add(UItem.asShadow(null));
 
         newsList.clear();
         newsList.addAll(ConfigHelper.getNewsForSettings());
@@ -200,6 +206,10 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new AccessibilitySettingsActivity());
         } else if (id == channelRow) {
             getMessagesController().openByUserName(LocaleController.getString(R.string.OfficialChannelUsername), this, 1);
+        } else if (id == exportAccountsRow) {
+            AccountsBackup.startExport(this);
+        } else if (id == importAccountsRow) {
+            AccountsBackup.startImport(this);
         } else if (id == donateRow) {
             presentFragment(new NekoDonateActivity());
         } else if (id == translationRow) {
@@ -211,6 +221,13 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         } else if (id >= sponsorRow) {
             var news = newsList.get(id - sponsorRow);
             Browser.openUrl(getParentActivity(), news.url);
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
+        if (!AccountsBackup.handleActivityResult(this, requestCode, resultCode, data, null)) {
+            super.onActivityResultFragment(requestCode, resultCode, data);
         }
     }
 

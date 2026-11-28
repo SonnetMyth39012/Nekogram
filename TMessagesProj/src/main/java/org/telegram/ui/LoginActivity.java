@@ -227,6 +227,7 @@ import tw.nekomimi.nekogram.QrView;
 import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import tw.nekomimi.nekogram.helpers.PopupHelper;
 import tw.nekomimi.nekogram.passkey.LoginQrScanner;
+import tw.nekomimi.nekogram.session.AccountsBackup;
 
 @SuppressLint("HardwareIds")
 public class LoginActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
@@ -787,11 +788,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         moreButtonView.addSubItem(0, R.drawable.outline_shield_plain_24, getString(R.string.ProxySettings));
         moreButtonView.addSubItem(1, R.drawable.msg_qrcode, getString(R.string.QRLoginTitle));
         moreButtonView.addSubItem(2, R.drawable.profile_qr_scan_24, getString(R.string.ScanQrCode));
+        moreButtonView.addSubItem(3, R.drawable.msg_mini_upload, getString(R.string.ImportAccountsFile));
         moreButtonView.setDelegate(id -> {
             if (id == 0) {
                 presentFragment(new ProxyListActivity());
             } else if (id == 1) {
                 setPage(VIEW_QR_LOGIN, true, null, false);
+            } else if (id == 3) {
+                AccountsBackup.startImport(this);
             } else if (id == 2) {
                 loginQrScanner.showScanner(this, moreButtonView, (authorization, err) -> {
                     if ("CANCELLED".equals(err)) return;
@@ -1240,10 +1244,51 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (AccountsBackup.handleActivityResult(this, requestCode, resultCode, data, new AccountsBackup.ImportLoginCallback() {
+            @Override
+            public void onLoginAuthorization(TLRPC.TL_auth_authorization auth) {
+                onAuthSuccess(auth);
+            }
+
+            @Override
+            public void onLoginPasswordNeeded() {
+                onImportedSessionPasswordNeeded();
+            }
+
+            @Override
+            public void onImportFinished(int imported, int skipped, int failed) {
+                if (failed > 0) {
+                    BulletinFactory.of(slideViewsContainer, null).showForError(getString(R.string.InvalidAccountsBackupFile));
+                }
+            }
+        })) {
+            return;
+        }
         LoginActivityRegisterView registerView = (LoginActivityRegisterView) views[VIEW_REGISTER];
         if (registerView != null) {
             registerView.imageUpdater.onActivityResult(requestCode, resultCode, data);
         }
+    }
+
+    private void onImportedSessionPasswordNeeded() {
+        var req = new TL_account.getPassword();
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            showDoneButton(false, true);
+            if (error == null) {
+                var password = (TL_account.Password) response;
+                if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
+                    AlertsCreator.showUpdateAppAlert(getParentActivity(), getString(R.string.UpdateAppAlert), true);
+                    return;
+                }
+                var bundle = new Bundle();
+                var data = new SerializedData(password.getObjectSize());
+                password.serializeToStream(data);
+                bundle.putString("password", Utilities.bytesToHex(data.toByteArray()));
+                setPage(VIEW_PASSWORD, true, bundle, false);
+            } else {
+                needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), error.text);
+            }
+        }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
     }
 
     private void needShowAlert(String title, String text) {
