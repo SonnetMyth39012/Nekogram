@@ -58,6 +58,24 @@ public class AccountsBackup {
     public static final String FILE_NAME = "nekogram-accounts.nkbak";
 
     private static byte[] pendingExportBytes;
+    private static int pendingExportCount;
+    private static int pendingExportFailed;
+
+    private static class ExportEntry {
+        final long userId;
+        final byte[] sessionData;
+
+        ExportEntry(long userId, byte[] sessionData) {
+            this.userId = userId;
+            this.sessionData = sessionData;
+        }
+    }
+
+    private static class ExportResult {
+        byte[] payload;
+        int exported;
+        int failed;
+    }
 
     public interface ImportLoginCallback {
         void onLoginAuthorization(TLRPC.TL_auth_authorization auth);
@@ -88,6 +106,7 @@ public class AccountsBackup {
         var editText = passwordField(context, LocaleController.getString(R.string.AccountsBackupPassword));
         var builder = new AlertDialog.Builder(context);
         builder.setTitle(LocaleController.getString(R.string.ExportAccountsFile));
+        builder.setMessage(LocaleController.formatString(R.string.AccountsToExportCount, accounts.size()));
         builder.setView(wrapField(context, editText));
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
@@ -98,8 +117,10 @@ public class AccountsBackup {
             }
             Utilities.globalQueue.postRunnable(() -> {
                 try {
-                    var payload = buildPayload(accounts);
-                    pendingExportBytes = QrEncryption.encrypt(payload, password.getBytes(StandardCharsets.UTF_8));
+                    var result = buildPayload(accounts);
+                    pendingExportBytes = QrEncryption.encrypt(result.payload, password.getBytes(StandardCharsets.UTF_8));
+                    pendingExportCount = result.exported;
+                    pendingExportFailed = result.failed;
                     AndroidUtilities.runOnUIThread(() -> {
                         try {
                             var intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -115,27 +136,46 @@ public class AccountsBackup {
                 } catch (Exception e) {
                     FileLog.e(e);
                     AndroidUtilities.runOnUIThread(() ->
-                            showMessage(fragment, LocaleController.getString(R.string.InvalidAccountsBackupFile)));
+                            showMessage(fragment, LocaleController.getString(R.string.NoAccountsExported)));
                 }
             });
         });
         fragment.showDialog(builder.create());
     }
 
-    private static byte[] buildPayload(List<Integer> accounts) throws Exception {
+    private static ExportResult buildPayload(List<Integer> accounts) throws Exception {
+        var entries = new ArrayList<ExportEntry>();
+        var failed = 0;
+        for (int account : accounts) {
+            try {
+                var sessionData = SessionQr.exportSessionData(account);
+                entries.add(new ExportEntry(UserConfig.getInstance(account).clientUserId, sessionData));
+            } catch (Exception e) {
+                // One unreadable account must not kill the whole backup:
+                // skip it, keep the others, and report it in the result.
+                FileLog.e(e);
+                failed++;
+            }
+        }
+        if (entries.isEmpty()) {
+            throw new IllegalStateException("no account could be exported");
+        }
         var bos = new ByteArrayOutputStream();
         var out = new DataOutputStream(bos);
         out.write(MAGIC);
         out.writeByte(VERSION);
-        out.writeInt(accounts.size());
-        for (int account : accounts) {
-            var sessionData = SessionQr.exportSessionData(account);
-            out.writeLong(UserConfig.getInstance(account).clientUserId);
-            out.writeInt(sessionData.length);
-            out.write(sessionData);
+        out.writeInt(entries.size());
+        for (var entry : entries) {
+            out.writeLong(entry.userId);
+            out.writeInt(entry.sessionData.length);
+            out.write(entry.sessionData);
         }
         out.flush();
-        return bos.toByteArray();
+        var result = new ExportResult();
+        result.payload = bos.toByteArray();
+        result.exported = entries.size();
+        result.failed = failed;
+        return result;
     }
 
     // endregion
@@ -158,6 +198,8 @@ public class AccountsBackup {
             if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null && pendingExportBytes != null) {
                 var uri = data.getData();
                 var bytes = pendingExportBytes;
+                var exportedCount = pendingExportCount;
+                var exportFailed = pendingExportFailed;
                 Utilities.globalQueue.postRunnable(() -> {
                     var ok = false;
                     try (var os = fragment.getParentActivity().getContentResolver().openOutputStream(uri)) {
@@ -171,10 +213,14 @@ public class AccountsBackup {
                     }
                     var success = ok;
                     AndroidUtilities.runOnUIThread(() -> showMessage(fragment,
-                            LocaleController.getString(success ? R.string.AccountsBackupSaved : R.string.InvalidAccountsBackupFile)));
+                            success
+                                    ? LocaleController.formatString(R.string.AccountsExportedResult, exportedCount, exportFailed)
+                                    : LocaleController.getString(R.string.InvalidAccountsBackupFile)));
                 });
             }
             pendingExportBytes = null;
+            pendingExportCount = 0;
+            pendingExportFailed = 0;
             return true;
         }
         if (requestCode == REQUEST_IMPORT_FILE) {
