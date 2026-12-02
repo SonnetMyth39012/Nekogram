@@ -25,6 +25,8 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.Bulletin;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.TwoStepVerificationActivity;
 
 import java.io.ByteArrayInputStream;
@@ -289,7 +291,7 @@ public class AccountsBackup {
                 } catch (Exception e) {
                     FileLog.e(e);
                     AndroidUtilities.runOnUIThread(() -> {
-                        showMessage(fragment, LocaleController.getString(R.string.BackupDecryptFailed));
+                        showStageError(fragment, LocaleController.getString(R.string.BackupDecryptFailed));
                         if (loginCallback != null) {
                             loginCallback.onImportFinished(0, 0, 1);
                         }
@@ -302,7 +304,7 @@ public class AccountsBackup {
                 } catch (Exception e) {
                     FileLog.e(e);
                     AndroidUtilities.runOnUIThread(() -> {
-                        showMessage(fragment, LocaleController.getString(R.string.BackupParseFailed));
+                        showStageError(fragment, LocaleController.getString(R.string.BackupParseFailed));
                         if (loginCallback != null) {
                             loginCallback.onImportFinished(0, 0, 1);
                         }
@@ -389,7 +391,7 @@ public class AccountsBackup {
                         if (err != null) {
                             lastError[0] = err;
                         }
-                        showMessage(fragment, LocaleController.formatString(R.string.AccountsImportFailedDetail,
+                        showStageError(fragment, LocaleController.formatString(R.string.AccountsImportFailedDetail,
                                 lastError[0] != null ? lastError[0] : "unknown error"));
                         loginCallback.onImportFinished(imported[0], skippedFinal, failed[0]);
                     }
@@ -618,6 +620,20 @@ public class AccountsBackup {
         container.addView(editText, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         return container;
+    }
+
+    // Stage failures are shown as a bulletin that stays up for DURATION_PROLONG
+    // (5s) so the exact wording can be read / screenshotted; falls back to a
+    // dialog if the bulletin cannot be shown.
+    private static void showStageError(BaseFragment fragment, String message) {
+        try {
+            var bulletin = BulletinFactory.of(fragment).createErrorBulletin(message);
+            bulletin.setDuration(Bulletin.DURATION_PROLONG);
+            bulletin.show();
+        } catch (Exception e) {
+            FileLog.e(e);
+            showMessage(fragment, message);
+        }
     }
 
     private static void showMessage(BaseFragment fragment, String message) {

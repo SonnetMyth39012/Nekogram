@@ -1258,7 +1258,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onImportFinished(int imported, int skipped, int failed) {
                 if (failed > 0) {
-                    BulletinFactory.of(slideViewsContainer, null).showForError(getString(R.string.AccountsImportFailed));
+                    Bulletin bulletin = BulletinFactory.of(slideViewsContainer, null).createErrorBulletin(getString(R.string.AccountsImportFailed));
+                    bulletin.setDuration(Bulletin.DURATION_PROLONG);
+                    bulletin.show();
                 }
             }
         })) {
