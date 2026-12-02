@@ -4016,15 +4016,23 @@ void ConnectionsManager::checkProxyInternal(ProxyCheckInfo *proxyCheckInfo) {
 }
 
 void ConnectionsManager::importAuthKey(uint32_t dcId, const uint8_t *keyBytes) {
-    scheduleTask([this, dcId, keyBytes]() {
+    // The JNI caller releases the key array as soon as this function returns,
+    // while the scheduled task below runs later on the connection thread.
+    // Capturing the raw pointer would read freed/reused memory and import a
+    // corrupted key (the server then answers AUTH_KEY_UNREGISTERED), so the
+    // key must be copied synchronously before scheduling.
+    uint8_t *keyCopy = new uint8_t[256];
+    memcpy(keyCopy, keyBytes, 256);
+    scheduleTask([this, dcId, keyCopy]() {
         Datacenter *datacenter = getDatacenterWithId(dcId);
         if (datacenter == nullptr) {
             DEBUG_E("datacenter %u not found", dcId);
+            delete[] keyCopy;
             return;
         }
 
         uint8_t sha1Buffer[SHA_DIGEST_LENGTH];
-        SHA1(keyBytes, 256, sha1Buffer);
+        SHA1(keyCopy, 256, sha1Buffer);
         int64_t newAuthKeyId = *(int64_t *)(sha1Buffer + 12);
 
         if (datacenter->authKeyPerm != nullptr) {
@@ -4032,7 +4040,7 @@ void ConnectionsManager::importAuthKey(uint32_t dcId, const uint8_t *keyBytes) {
             datacenter->authKeyPerm = nullptr;
         }
 
-        datacenter->authKeyPerm = new ByteArray((uint8_t *) keyBytes, 256);
+        datacenter->authKeyPerm = new ByteArray(keyCopy, 256);
         datacenter->authKeyPermId = newAuthKeyId;
 
         if (datacenter->authKeyTemp != nullptr) {
@@ -4049,6 +4057,7 @@ void ConnectionsManager::importAuthKey(uint32_t dcId, const uint8_t *keyBytes) {
         saveConfig();
 
         DEBUG_D("successfully imported authKey for DC %u (authKeyId=%lld)", dcId, (long long)newAuthKeyId);
+        delete[] keyCopy;
     });
 }
 
