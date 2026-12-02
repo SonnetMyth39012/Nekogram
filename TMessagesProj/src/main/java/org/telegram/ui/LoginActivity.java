@@ -1257,11 +1257,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             @Override
             public void onImportFinished(int imported, int skipped, int failed) {
-                if (failed > 0) {
-                    Bulletin bulletin = BulletinFactory.of(slideViewsContainer, null).createErrorBulletin(getString(R.string.AccountsImportFailed));
-                    bulletin.setDuration(Bulletin.DURATION_PROLONG);
-                    bulletin.show();
-                }
+                // No generic bulletin here: AccountsBackup already reports the
+                // exact failure stage, and a second bulletin would instantly
+                // replace (hide) that stage message.
             }
         })) {
             return;
