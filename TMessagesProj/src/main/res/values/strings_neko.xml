@@ -346,6 +346,9 @@
     <string name="AccountsBackupPassword">Backup password (at least 8 characters)</string>
     <string name="AccountsBackupEnterPassword">Enter backup password</string>
     <string name="AccountsBackupSaved">Backup file saved</string>
+    <string name="AccountsToExportCount">This backup file will contain %1$d logged-in account(s)</string>
+    <string name="AccountsExportedResult">Saved %1$d account(s) to the backup file, %2$d failed</string>
+    <string name="NoAccountsExported">Could not export any account</string>
     <string name="AccountsImportedResult">Imported %1$d account(s), skipped %2$d, failed %3$d</string>
     <string name="InvalidAccountsBackupFile">Invalid backup file or wrong password</string>
     <string name="NoAccountsToExport">No logged-in accounts to export</string>
