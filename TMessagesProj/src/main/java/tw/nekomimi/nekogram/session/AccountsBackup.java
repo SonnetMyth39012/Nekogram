@@ -283,14 +283,26 @@ public class AccountsBackup {
         builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
             var password = editText.getText().toString();
             Utilities.globalQueue.postRunnable(() -> {
+                byte[] plain;
+                try {
+                    plain = QrEncryption.decrypt(encrypted, password.getBytes(StandardCharsets.UTF_8));
+                } catch (Exception e) {
+                    FileLog.e(e);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        showMessage(fragment, LocaleController.getString(R.string.BackupDecryptFailed));
+                        if (loginCallback != null) {
+                            loginCallback.onImportFinished(0, 0, 1);
+                        }
+                    });
+                    return;
+                }
                 List<SessionQr.Session> sessions;
                 try {
-                    var plain = QrEncryption.decrypt(encrypted, password.getBytes(StandardCharsets.UTF_8));
                     sessions = parsePayload(plain);
                 } catch (Exception e) {
                     FileLog.e(e);
                     AndroidUtilities.runOnUIThread(() -> {
-                        showMessage(fragment, LocaleController.getString(R.string.InvalidAccountsBackupFile));
+                        showMessage(fragment, LocaleController.getString(R.string.BackupParseFailed));
                         if (loginCallback != null) {
                             loginCallback.onImportFinished(0, 0, 1);
                         }
@@ -361,9 +373,10 @@ public class AccountsBackup {
         progress.showDelayed(300);
         var imported = new int[]{0};
         var failed = new int[]{0};
+        var lastError = new String[]{null};
         var first = firstForLogin;
         var skippedFinal = skipped;
-        importNext(fragment, rest, 0, imported, failed, () -> {
+        importNext(fragment, rest, 0, imported, failed, lastError, () -> {
             if (first != null) {
                 SessionQr.importSession(fragment.getParentActivity(), fragment.getCurrentAccount(), first, (auth, err) -> {
                     progress.dismiss();
@@ -373,17 +386,26 @@ public class AccountsBackup {
                         loginCallback.onLoginPasswordNeeded();
                     } else {
                         failed[0]++;
+                        if (err != null) {
+                            lastError[0] = err;
+                        }
+                        showMessage(fragment, LocaleController.formatString(R.string.AccountsImportFailedDetail,
+                                lastError[0] != null ? lastError[0] : "unknown error"));
                         loginCallback.onImportFinished(imported[0], skippedFinal, failed[0]);
                     }
                 });
             } else {
                 progress.dismiss();
-                showMessage(fragment, LocaleController.formatString(R.string.AccountsImportedResult, imported[0], skippedFinal, failed[0]));
+                if (failed[0] > 0 && lastError[0] != null) {
+                    showMessage(fragment, LocaleController.formatString(R.string.AccountsImportFailedDetail, lastError[0]));
+                } else {
+                    showMessage(fragment, LocaleController.formatString(R.string.AccountsImportedResult, imported[0], skippedFinal, failed[0]));
+                }
             }
         });
     }
 
-    private static void importNext(BaseFragment fragment, List<SessionQr.Session> sessions, int index, int[] imported, int[] failed, Runnable done) {
+    private static void importNext(BaseFragment fragment, List<SessionQr.Session> sessions, int index, int[] imported, int[] failed, String[] lastError, Runnable done) {
         if (index >= sessions.size()) {
             done.run();
             return;
@@ -392,6 +414,7 @@ public class AccountsBackup {
         var slot = findFreeSlot();
         if (slot < 0) {
             failed[0] += sessions.size() - index;
+            lastError[0] = "no free account slot";
             done.run();
             return;
         }
@@ -401,20 +424,24 @@ public class AccountsBackup {
         } catch (Exception e) {
             FileLog.e(e);
             failed[0]++;
-            importNext(fragment, sessions, index + 1, imported, failed, done);
+            lastError[0] = "bad session data";
+            importNext(fragment, sessions, index + 1, imported, failed, lastError, done);
             return;
         }
         SessionQr.importAuthKey(slot, data.testMode(), data.dcId(), data.authKey(), (auth, err) -> {
             if (auth instanceof TLRPC.TL_auth_authorization && ((TLRPC.TL_auth_authorization) auth).user != null) {
                 activateAccount(slot, ((TLRPC.TL_auth_authorization) auth).user);
                 imported[0]++;
-                importNext(fragment, sessions, index + 1, imported, failed, done);
+                importNext(fragment, sessions, index + 1, imported, failed, lastError, done);
             } else if ("SESSION_PASSWORD_NEEDED".equals(err)) {
                 handleTwoStep(fragment, slot, session, imported, failed,
-                        () -> importNext(fragment, sessions, index + 1, imported, failed, done));
+                        () -> importNext(fragment, sessions, index + 1, imported, failed, lastError, done));
             } else {
                 failed[0]++;
-                importNext(fragment, sessions, index + 1, imported, failed, done);
+                if (err != null) {
+                    lastError[0] = err;
+                }
+                importNext(fragment, sessions, index + 1, imported, failed, lastError, done);
             }
         });
     }
