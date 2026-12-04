@@ -1496,6 +1496,24 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public boolean isAvatarVisible;
     private boolean isThreadPost;
     boolean drawBackground = true;
+
+    // UI refactor phase 1, chat batch B: FORUM flat mode. In FORUM the bubble
+    // drawable is never painted (see drawBackgroundInternal /
+    // drawBackgroundInParent) and incoming messages get an author name line
+    // through the existing drawName / isNeedAuthorName machinery, so a chat
+    // reads as flat forum floors. No bubble geometry is changed: text and
+    // media keep the exact coordinates the bubble layout computed. The side
+    // avatar is deliberately NOT extended to private chats: the 48dp
+    // horizontal shift for it is keyed on (isChat || forceAvatar || ...) at
+    // the background-left computations, so drawing an avatar in a private
+    // chat without changing that predicate would overlap the text. Group /
+    // channel / saved dialogs (isChat) already draw avatar + name through
+    // the upstream path and get the full floor look from the bubble skip
+    // alone. Every branch below is gated on this helper, so ORIGINAL / MAIL /
+    // SOCIAL / DOCS take the upstream code paths unchanged.
+    private static boolean isForumUiMode() {
+        return NekoConfig.uiMode == NekoConfig.UI_MODE_FORUM;
+    }
     int substractBackgroundHeight;
     private boolean allowAssistant;
     public MessageDrawable currentBackgroundDrawable;
@@ -6932,7 +6950,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     // matches MessageObject#getMaxMessageTextWidth: full chat width minus 16dp on each side
                     maxWidth = getCompactContentWidth();
                 }
-                drawName = drawAvatar || hasCompactNameAvatar() || isPinnedChat || isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0 && (!messageObject.isOutOwner() || messageObject.isSupergroup())) || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null;
+                drawName = drawAvatar || hasCompactNameAvatar() || isPinnedChat || isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0 && (!messageObject.isOutOwner() || messageObject.isSupergroup())) || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null || isForumUiMode() && !messageObject.isOutOwner();
 
                 availableTimeWidth = maxWidth;
                 if (messageObject.isRoundVideo()) {
@@ -8393,7 +8411,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else if (messageObject.type == MessageObject.TYPE_CONTACT) {
                 ensureContact().visible = true;
 
-                drawName = isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || messageObject.isFromGroup() && messageObject.isSupergroup() || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null;
+                drawName = isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || messageObject.isFromGroup() && messageObject.isSupergroup() || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null || isForumUiMode() && !messageObject.isOutOwner();
                 drawForwardedName = !isRepliesChat;
                 drawPhotoImage = true;
                 photoImage.setRoundRadius(dp(22));
@@ -8504,7 +8522,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 poll.setMessageContentIfPoll(messageObject, messageIdChanged);
             } else if (messageObject.type == MessageObject.TYPE_PAID_MEDIA) {
-                drawName = isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.isFromGroup() && messageObject.isSupergroup() || hasCompactNameAvatar() || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
+                drawName = isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.isFromGroup() && messageObject.isSupergroup() || hasCompactNameAvatar() || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0) || isForumUiMode() && !messageObject.isOutOwner() && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
                 drawForwardedName = !isRepliesChat;
 
                 if (groupMedia == null) {
@@ -8648,7 +8666,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 drawForwardedName = (messageObject.messageOwner.fwd_from != null && !(messageObject.isAnyKindOfSticker() && messageObject.isDice())) || messageObject.type == MessageObject.TYPE_STORY;
                 if (!messageObject.isAnyKindOfSticker() && messageObject.type != MessageObject.TYPE_ROUND_VIDEO) {
                     // compact mode has no side avatar to tell senders apart, so wherever it would be, the name shows
-                    drawName = (isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || messageObject.isFromGroup() && messageObject.isSupergroup() || hasCompactNameAvatar() || messageObject.isRepostPreview || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null || isSideMenuEnabled && !messageObject.isOutOwner() && (isMonoForum && isAllChats || isForum)) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
+                    drawName = (isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || messageObject.isFromGroup() && messageObject.isSupergroup() || hasCompactNameAvatar() || messageObject.isRepostPreview || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null || isSideMenuEnabled && !messageObject.isOutOwner() && (isMonoForum && isAllChats || isForum) || isForumUiMode() && !messageObject.isOutOwner()) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_TOP) != 0);
                 }
                 mediaBackground = isMedia = messageObject.type != MessageObject.TYPE_FILE;
                 drawImageButton = true;
@@ -17000,6 +17018,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return (
             isPinnedChat && currentMessageObject.type == MessageObject.TYPE_TEXT ||
             !pinnedTop && drawName && isChat && (!currentMessageObject.isOutOwner() || currentMessageObject.isSupergroup() && currentMessageObject.isFromGroup() || currentMessageObject.isRepostPreview) ||
+            // UI refactor phase 1, chat batch B: FORUM floors show the author
+            // name in private chats too (name line only, no side avatar --
+            // see isForumUiMode). The early returns above (sponsored,
+            // giveaway, bot forum, self-via-bot forwards) still win.
+            !pinnedTop && drawName && isForumUiMode() && !currentMessageObject.isOutOwner() ||
             currentMessageObject.isImportedForward() && currentMessageObject.messageOwner.fwd_from.from_id == null
         );
     }
@@ -17708,7 +17731,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
 
-            if (drawBackground) {
+            if (drawBackground && !isForumUiMode()) {
                 for (int a = 0, N = holes.size(); a < N; a++) {
                     final RichMessageLayout.RichUnsupportedBlock hole = holes.get(a);
                     final float t = textY + hole.getY(transitionParams);
@@ -17974,7 +17997,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             roundVideoPlayPipFloat.set(0, true);
         }
 
-        if ((drawBackground || transitionParams.animateDrawBackground) && currentBackgroundDrawable != null && (currentPosition == null || isDrawSelectionBackground() && (currentMessageObject.isMusic() || currentMessageObject.isDocument())) && !(enterTransitionInProgress && !currentMessageObject.isVoice())) {
+        // UI refactor phase 1, chat batch B: in FORUM the bubble drawable is
+        // not painted at all (flat floors, same end state as the
+        // drawBackground == false sticker/emoji path); the drawable bounds
+        // computed above are still used for checkbox / time / transcription
+        // layout, and animateDrawBackground transitions keep their upstream
+        // behaviour so mode/theme change animations do not pop.
+        if (((drawBackground && !isForumUiMode()) || transitionParams.animateDrawBackground) && currentBackgroundDrawable != null && (currentPosition == null || isDrawSelectionBackground() && (currentMessageObject.isMusic() || currentMessageObject.isDocument())) && !(enterTransitionInProgress && !currentMessageObject.isVoice())) {
             float alphaInternal = this.alphaInternal;
             if (fromParent) {
                 alphaInternal *= getAlpha();
@@ -18126,6 +18155,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public boolean drawBackgroundInParent() {
+        // UI refactor phase 1, chat batch B: outgoing bubbles are painted by
+        // the parent for grouped messages; in FORUM they must not be painted
+        // there either, so the cell falls back to its own (gated) path.
+        if (isForumUiMode()) {
+            return false;
+        }
         if (canDrawBackgroundInParent && currentMessageObject != null && currentMessageObject.isOutOwner()) {
             return getThemedColor(Theme.key_chat_outBubbleGradient1) != 0;
         }
