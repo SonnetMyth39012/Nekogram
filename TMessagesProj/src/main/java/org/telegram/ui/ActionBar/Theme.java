@@ -1687,9 +1687,16 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
+            // UI refactor phase 1, fix2: every built-in theme name must appear
+            // in one of these two lists. Asset themes have pathToFile == null,
+            // so a built-in missing here falls into the file-theme branch
+            // below and crashes in new File(pathToFile) — that is exactly how
+            // the Mail / Forum mode themes crashed IntroActivity on launch
+            // (see UI-PHASE1-CRASH-DIAG.md). Keep this in sync when adding
+            // built-in themes.
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name) || "Forum".equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
+            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name) || "Mail".equals(name)) {
                 isDark = LIGHT;
             }
             if (isDark == UNKNOWN) {
