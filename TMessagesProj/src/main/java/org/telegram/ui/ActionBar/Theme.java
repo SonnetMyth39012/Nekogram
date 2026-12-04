@@ -4141,7 +4141,14 @@ public class Theme {
 
         // UI refactor phase 1: built-in themes backing the Mail / Forum interface
         // modes (see NekoConfig.uiMode). Mode switching pins the mode theme into
-        // both the day and the night slot, so no accent options are defined.
+        // both the day and the night slot. Fix batch: each theme defines a
+        // single accent (id 0, the theme's own accent color as set in its
+        // attheme) so themeAccents / themeAccentsMap are non-null and
+        // defaultAccentCount is 1, like the other built-in themes; the id
+        // must be 0 because setAccentColorOptions derives accentBaseColor
+        // from themeAccentsMap.get(0). Since the single accent equals
+        // accentBaseColor, applying it is a no-op, so the attheme colors
+        // stay authoritative.
         themeInfo = new ThemeInfo();
         themeInfo.name = "Mail";
         themeInfo.assetName = "mail.attheme";
@@ -4149,6 +4156,20 @@ public class Theme {
         themeInfo.previewInColor = 0xffffffff;
         themeInfo.previewOutColor = 0xffffffff;
         themeInfo.sortIndex = 9;
+        themeInfo.setAccentColorOptions(
+                new int[]    { 0xFFC5221F },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                null,
+                null,
+                new int[]    {          0 },
+                new String[] {         "" },
+                new int[]    {          0 },
+                new int[]    {          0 }
+                );
+        sortAccents(themeInfo);
         themes.add(themeInfo);
         themesDict.put("Mail", themeInfo);
 
@@ -4159,6 +4180,20 @@ public class Theme {
         themeInfo.previewInColor = 0xff2a2937;
         themeInfo.previewOutColor = 0xff1b1a24;
         themeInfo.sortIndex = 10;
+        themeInfo.setAccentColorOptions(
+                new int[]    { 0xFF8B7CF6 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                null,
+                null,
+                new int[]    {          0 },
+                new String[] {         "" },
+                new int[]    {          0 },
+                new int[]    {          0 }
+                );
+        sortAccents(themeInfo);
         themes.add(themeInfo);
         themesDict.put("Forum", themeInfo);
 

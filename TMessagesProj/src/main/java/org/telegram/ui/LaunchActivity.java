@@ -271,6 +271,7 @@ import tw.nekomimi.nekogram.FragmentPreviewWindow;
 import tw.nekomimi.nekogram.forward.ForwardContext;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.MonetHelper;
+import tw.nekomimi.nekogram.helpers.UiModeThemeHelper;
 import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
 
 public class LaunchActivity extends BasePermissionsActivity implements INavigationLayout.INavigationLayoutDelegate, NotificationCenter.NotificationCenterDelegate, DialogsActivity.DialogsActivityDelegate {
@@ -467,6 +468,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (Build.VERSION.SDK_INT >= 24) {
             AndroidUtilities.isInMultiwindow = isInMultiWindowMode();
         }
+        // UI refactor phase 1, fix batch: Theme's static theme loading has
+        // completed by now (the stored day/night pair is already applied),
+        // but no chat/dialog resources or fragments exist yet. If a MAIL /
+        // FORUM interface mode is stored and the loaded pair is not the mode
+        // theme (e.g. first launch after upgrading to the phase-1 build),
+        // pin the mode theme here so the whole UI is created with it; the
+        // helper no-ops when both slots already hold the mode theme, and
+        // ORIGINAL / SOCIAL / DOCS never touch the theme at launch.
+        UiModeThemeHelper.syncUiModeThemeOnLaunch();
         Theme.createCommonChatResources();
         Theme.createDialogsResources(this);
         if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.appLocked) {
