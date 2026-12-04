@@ -49,6 +49,15 @@ public class NekoConfig {
     public static final int TABLET_ENABLE = 1;
     public static final int TABLET_DISABLE = 2;
 
+    // Interface modes (UI refactor, phase 1): switchable anti-Telegram skins.
+    // Rendering branches read NekoConfig.uiMode; SOCIAL/DOCS are phase 2 and
+    // currently render like ORIGINAL.
+    public static final int UI_MODE_ORIGINAL = 0;
+    public static final int UI_MODE_MAIL = 1;
+    public static final int UI_MODE_FORUM = 2;
+    public static final int UI_MODE_SOCIAL = 3;
+    public static final int UI_MODE_DOCS = 4;
+
     public static final int BOOST_NONE = 0;
     public static final int BOOST_AVERAGE = 1;
     public static final int BOOST_EXTREME = 2;
@@ -71,6 +80,7 @@ public class NekoConfig {
     public static int maxRecentStickers = 20;
     public static int nameOrder = 1;
     public static int tabletMode = TABLET_AUTO;
+    public static int uiMode = UI_MODE_MAIL;
     public static int tabsTitleType = TITLE_TYPE_MIX;
     public static int transcribeProvider = TRANSCRIBE_PREMIUM;
     public static int transType = TRANS_TYPE_NEKO;
@@ -179,6 +189,7 @@ public class NekoConfig {
             maxRecentStickers = preferences.getInt("maxRecentStickers", 20);
             nameOrder = preferences.getInt("nameOrder", 1);
             tabletMode = preferences.getInt("tabletMode", TABLET_AUTO);
+            uiMode = preferences.getInt("uiMode", UI_MODE_MAIL);
             tabsTitleType = preferences.getInt("tabsTitleType2", TITLE_TYPE_MIX);
             transcribeProvider = preferences.getInt("transcribeProvider", TRANSCRIBE_PREMIUM);
             transType = preferences.getInt("transType", TRANS_TYPE_NEKO);
@@ -285,6 +296,9 @@ public class NekoConfig {
         }
         if (preferences.contains("tabletMode")) {
             object.addProperty("tabletMode", preferences.getInt("tabletMode", TABLET_AUTO));
+        }
+        if (preferences.contains("uiMode")) {
+            object.addProperty("uiMode", preferences.getInt("uiMode", UI_MODE_MAIL));
         }
         if (preferences.contains("tabsTitleType2")) {
             object.addProperty("tabsTitleType2", preferences.getInt("tabsTitleType2", TITLE_TYPE_MIX));
@@ -545,6 +559,9 @@ public class NekoConfig {
         }
         if (object.has("tabletMode")) {
             editor.putInt("tabletMode", object.get("tabletMode").getAsInt());
+        }
+        if (object.has("uiMode")) {
+            editor.putInt("uiMode", object.get("uiMode").getAsInt());
         }
         if (object.has("tabsTitleType2")) {
             editor.putInt("tabsTitleType2", object.get("tabsTitleType2").getAsInt());
@@ -813,6 +830,11 @@ public class NekoConfig {
     public static void setTabletMode(int value) {
         tabletMode = value;
         preferences.edit().putInt("tabletMode", value).apply();
+    }
+
+    public static void setUiMode(int value) {
+        uiMode = value;
+        preferences.edit().putInt("uiMode", value).apply();
     }
 
     public static void setTabsTitleType(int value) {

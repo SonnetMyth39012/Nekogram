@@ -185,6 +185,12 @@
     <string name="ShowRPCErrorException">Exceptions: %s</string>
     <string name="SoonRemovedOption">This experimental option will be removed and enabled by default soon, if you are having issues with this option, please **report to us**.</string>
     <string name="TabletMode">Tablet mode</string>
+    <string name="UiMode">Interface mode</string>
+    <string name="UiModeOriginal">Telegram (original)</string>
+    <string name="UiModeMail">Mail (inbox style)</string>
+    <string name="UiModeForum">Forum (no bubbles)</string>
+    <string name="UiModeSocial">Social (cards, phase 2)</string>
+    <string name="UiModeDocs">Docs (workspace, phase 2)</string>
     <string name="TabletModeAuto">Auto</string>
     <string name="DeleteAllFromSelfDone">All your messages are deleted</string>
     <string name="UnknownNekoSettingsOption">There is no such Neko Settings option.</string>

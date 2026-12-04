@@ -28,6 +28,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity {
     private final int formatTimeWithSecondsRow = rowId++;
     private final int disableNumberRoundingRow = rowId++;
     private final int hideBottomNavigationBarRow = rowId++;
+    private final int uiModeRow = rowId++;
     private final int tabletModeRow = rowId++;
 
     private final int hideStoriesRow = rowId++;
@@ -42,6 +43,16 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.add(UItem.asHeader(LocaleController.getString(R.string.UiMode)));
+        items.add(TextSettingsCellFactory.of(uiModeRow, LocaleController.getString(R.string.UiMode), switch (NekoConfig.uiMode) {
+            case NekoConfig.UI_MODE_MAIL -> LocaleController.getString(R.string.UiModeMail);
+            case NekoConfig.UI_MODE_FORUM -> LocaleController.getString(R.string.UiModeForum);
+            case NekoConfig.UI_MODE_SOCIAL -> LocaleController.getString(R.string.UiModeSocial);
+            case NekoConfig.UI_MODE_DOCS -> LocaleController.getString(R.string.UiModeDocs);
+            default -> LocaleController.getString(R.string.UiModeOriginal);
+        }).slug("uiMode"));
+        items.add(UItem.asShadow(null));
+
         items.add(UItem.asHeader(LocaleController.getString(R.string.ChangeChannelNameColor2)));
         items.add(EmojiSetCellFactory.of(emojiSetsRow, LocaleController.getString(R.string.EmojiSets)).slug("emojiSets"));
         items.add(UItem.asCheck(predictiveBackAnimationRow, LocaleController.getString(R.string.PredictiveBackAnimation)).slug("predictiveBackAnimation").setChecked(NekoConfig.predictiveBackAnimation));
@@ -83,7 +94,27 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity {
     @Override
     protected void onItemClick(UItem item, View view, int position, float x, float y) {
         var id = item.id;
-        if (id == tabletModeRow) {
+        if (id == uiModeRow) {
+            ArrayList<String> arrayList = new ArrayList<>();
+            ArrayList<Integer> types = new ArrayList<>();
+            arrayList.add(LocaleController.getString(R.string.UiModeOriginal));
+            types.add(NekoConfig.UI_MODE_ORIGINAL);
+            arrayList.add(LocaleController.getString(R.string.UiModeMail));
+            types.add(NekoConfig.UI_MODE_MAIL);
+            arrayList.add(LocaleController.getString(R.string.UiModeForum));
+            types.add(NekoConfig.UI_MODE_FORUM);
+            arrayList.add(LocaleController.getString(R.string.UiModeSocial));
+            types.add(NekoConfig.UI_MODE_SOCIAL);
+            arrayList.add(LocaleController.getString(R.string.UiModeDocs));
+            types.add(NekoConfig.UI_MODE_DOCS);
+            showPopup(arrayList, types.indexOf(NekoConfig.uiMode), item, view, i -> {
+                NekoConfig.setUiMode(types.get(i));
+                listView.adapter.notifyItemChanged(position, PARTIAL);
+                // Rendering branches do not read uiMode yet (phase-1 step 1);
+                // rebuilding all views keeps this correct once they do.
+                parentLayout.rebuildAllFragmentViews(false, false);
+            });
+        } else if (id == tabletModeRow) {
             ArrayList<String> arrayList = new ArrayList<>();
             ArrayList<Integer> types = new ArrayList<>();
             arrayList.add(LocaleController.getString(R.string.TabletModeAuto));
