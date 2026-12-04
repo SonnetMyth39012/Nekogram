@@ -191,6 +191,8 @@
     <string name="UiModeForum">Forum (no bubbles)</string>
     <string name="UiModeSocial">Social (cards, phase 2)</string>
     <string name="UiModeDocs">Docs (workspace, phase 2)</string>
+    <string name="UiModeTitleMail">Inbox</string>
+    <string name="UiModeTitleForum">Communities</string>
     <string name="TabletModeAuto">Auto</string>
     <string name="DeleteAllFromSelfDone">All your messages are deleted</string>
     <string name="UnknownNekoSettingsOption">There is no such Neko Settings option.</string>

@@ -3464,7 +3464,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                actionBar.setTitle(TypefaceHelper.getTitleText(), statusDrawable);
+                // UI refactor phase 1, home batch: this branch only runs for the
+                // default list (folderId == 0 && communityId == 0, see the
+                // if/else above); archived and community titles are untouched.
+                if (NekoConfig.uiMode == NekoConfig.UI_MODE_MAIL) {
+                    actionBar.setTitle(getString(R.string.UiModeTitleMail), statusDrawable);
+                } else if (NekoConfig.uiMode == NekoConfig.UI_MODE_FORUM) {
+                    actionBar.setTitle(getString(R.string.UiModeTitleForum), statusDrawable);
+                } else {
+                    actionBar.setTitle(TypefaceHelper.getTitleText(), statusDrawable);
+                }
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -14342,7 +14351,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         actionBar.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon), true, true);
                         actionBar.setPopupItemsSelectorColor(getThemedColor(Theme.key_dialogButtonSelector), true);
                         actionBar.updateColors();
-                        actionBar.setTitle(TypefaceHelper.getTitleText(), statusDrawable);
+                        // UI refactor phase 1, home batch: onThemeColorsChanged()
+                        // re-applies the title here; keep the mode title for the
+                        // default list only, every other case (including
+                        // ORIGINAL) re-applies the original title exactly as
+                        // upstream did.
+                        if (folderId == 0 && communityId == 0 && NekoConfig.uiMode == NekoConfig.UI_MODE_MAIL) {
+                            actionBar.setTitle(getString(R.string.UiModeTitleMail), statusDrawable);
+                        } else if (folderId == 0 && communityId == 0 && NekoConfig.uiMode == NekoConfig.UI_MODE_FORUM) {
+                            actionBar.setTitle(getString(R.string.UiModeTitleForum), statusDrawable);
+                        } else {
+                            actionBar.setTitle(TypefaceHelper.getTitleText(), statusDrawable);
+                        }
                     }
                     if (statusDrawable != null) {
                         updateStatusColors();

@@ -736,6 +736,20 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
     }
 
+    // UI refactor phase 1, home batch: per-mode dialog avatar corner radius.
+    // MAIL uses one uniform small radius (rounded-square mail avatars)
+    // regardless of the chat-type-specific radius the original code computed.
+    // Every other mode returns the original radius unchanged: FORUM keeps the
+    // circular / chat-type radii (its reference style uses circular avatars,
+    // and the monoforum/community/forum radii encode the chat type), and
+    // ORIGINAL is bit-identical to upstream.
+    private static int uiModeAvatarRadius(int originalRadius) {
+        if (NekoConfig.uiMode == NekoConfig.UI_MODE_MAIL) {
+            return dp(8);
+        }
+        return originalRadius;
+    }
+
     public DialogCell(DialogsActivity fragment, Context context, boolean needCheck, boolean forceThreeLines) {
         this(fragment, context, needCheck, forceThreeLines, UserConfig.selectedAccount, null);
     }
@@ -750,7 +764,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         Theme.createDialogsResources(context);
         drawMonoforumAvatar = false;
         drawCommunityAvatar = false;
-        avatarImage.setRoundRadius(dp(26));
+        avatarImage.setRoundRadius(uiModeAvatarRadius(dp(26)));
         for (int i = 0; i < thumbImage.length; ++i) {
             thumbImage[i] = new ImageReceiver(this);
             thumbImage[i].ignoreNotifications = true;
@@ -3327,7 +3341,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             drawMonoforumAvatar = false;
             drawCommunityAvatar = false;
-            avatarImage.setRoundRadius(dp(26));
+            avatarImage.setRoundRadius(uiModeAvatarRadius(dp(26)));
             drawUnmute = false;
         } else {
             int oldUnreadCount = unreadCount;
@@ -3782,7 +3796,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 avatarRadius = dp(28);
             }
 
-            avatarImage.setRoundRadius(avatarRadius);
+            avatarImage.setRoundRadius(uiModeAvatarRadius(avatarRadius));
         }
         if (!isTopic && (getMeasuredWidth() != 0 || getMeasuredHeight() != 0)) {
             rebuildLayout = true;
