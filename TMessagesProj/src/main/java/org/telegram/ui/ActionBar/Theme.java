@@ -4139,6 +4139,29 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("AMOLED", themeInfo);
 
+        // UI refactor phase 1: built-in themes backing the Mail / Forum interface
+        // modes (see NekoConfig.uiMode). Mode switching pins the mode theme into
+        // both the day and the night slot, so no accent options are defined.
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Mail";
+        themeInfo.assetName = "mail.attheme";
+        themeInfo.previewBackgroundColor = 0xfff1f3f4;
+        themeInfo.previewInColor = 0xffffffff;
+        themeInfo.previewOutColor = 0xffffffff;
+        themeInfo.sortIndex = 9;
+        themes.add(themeInfo);
+        themesDict.put("Mail", themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Forum";
+        themeInfo.assetName = "forum.attheme";
+        themeInfo.previewBackgroundColor = 0xff23222e;
+        themeInfo.previewInColor = 0xff2a2937;
+        themeInfo.previewOutColor = 0xff1b1a24;
+        themeInfo.sortIndex = 10;
+        themes.add(themeInfo);
+        themesDict.put("Forum", themeInfo);
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             themeInfo = new ThemeInfo();
             themeInfo.name = "Monet Light";

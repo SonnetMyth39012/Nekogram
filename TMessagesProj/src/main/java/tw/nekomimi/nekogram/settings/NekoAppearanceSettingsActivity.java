@@ -108,7 +108,9 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity {
             arrayList.add(LocaleController.getString(R.string.UiModeDocs));
             types.add(NekoConfig.UI_MODE_DOCS);
             showPopup(arrayList, types.indexOf(NekoConfig.uiMode), item, view, i -> {
-                NekoConfig.setUiMode(types.get(i));
+                int mode = types.get(i);
+                NekoConfig.setUiMode(mode);
+                applyUiModeTheme(mode);
                 listView.adapter.notifyItemChanged(position, PARTIAL);
                 // Rendering branches do not read uiMode yet (phase-1 step 1);
                 // rebuilding all views keeps this correct once they do.
@@ -213,6 +215,34 @@ public class NekoAppearanceSettingsActivity extends BaseNekoSettingsActivity {
                 ((TextCheckCell) view).setChecked(NekoConfig.miniSenderAvatar);
             }
         }
+    }
+
+    // UI refactor phase 1, theme batch: keep the visual theme in sync with the
+    // interface mode. MAIL / FORUM pin their built-in theme ("Mail" / "Forum")
+    // into BOTH theme slots: setCurrentNightTheme() occupies the night slot and
+    // applyTheme() the day slot, and turning auto-night off — the same thing
+    // the stock theme picker does when a theme is picked manually
+    // (ThemesHorizontalListCell) — stops checkAutoNightThemeConditions() from
+    // swapping the mode theme back out for the stored day/night pair.
+    // ORIGINAL returns to the built-in "Day" theme the same way; the theme the
+    // user had before switching modes is not tracked, so there is nothing to
+    // restore. SOCIAL / DOCS are phase 2: the value is stored, no theme change.
+    private void applyUiModeTheme(int mode) {
+        Theme.ThemeInfo themeInfo = switch (mode) {
+            case NekoConfig.UI_MODE_MAIL -> Theme.getTheme("Mail");
+            case NekoConfig.UI_MODE_FORUM -> Theme.getTheme("Forum");
+            case NekoConfig.UI_MODE_ORIGINAL -> Theme.getTheme("Day");
+            default -> null;
+        };
+        if (themeInfo == null) {
+            return;
+        }
+        Theme.setCurrentNightTheme(themeInfo);
+        Theme.turnOffAutoNight(this);
+        // turnOffAutoNight() persists the config only when auto-night was on;
+        // save explicitly so the pinned night slot survives a restart either way.
+        Theme.saveAutoNightThemeConfig();
+        Theme.applyTheme(themeInfo);
     }
 
     @Override
